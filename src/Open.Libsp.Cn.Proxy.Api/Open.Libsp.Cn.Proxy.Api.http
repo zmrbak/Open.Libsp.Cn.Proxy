@@ -1,0 +1,11 @@
+@Open.Libsp.Cn.Proxy.Api_HostAddress = http://localhost:5234
+
+GET {{Open.Libsp.Cn.Proxy.Api_HostAddress}}/YunTu/v1/JinPan/CardInfo?cardMac=AAC68DE
+Accept: application/json
+
+###
+
+GET {{Open.Libsp.Cn.Proxy.Api_HostAddress}}/YunTu/v1/JinPan/ReaderInfo?readerID=202510130308
+Accept: application/json
+
+###

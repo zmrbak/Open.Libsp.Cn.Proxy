@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>e4b4675c-3495-4628-9b67-323d23186e91</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Open.Libsp.Cn.Proxy.Application\Open.Libsp.Cn.Proxy.Application.csproj" />
+    <ProjectReference Include="..\Open.Libsp.Cn.Proxy.Infrastructure\Open.Libsp.Cn.Proxy.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Open.Libsp.Cn.Proxy.Api/Open.Libsp.Cn.Proxy.Api.csproj" />
+    <Project Path="src/Open.Libsp.Cn.Proxy.Application/Open.Libsp.Cn.Proxy.Application.csproj" />
+    <Project Path="src/Open.Libsp.Cn.Proxy.Domain/Open.Libsp.Cn.Proxy.Domain.csproj" />
+    <Project Path="src/Open.Libsp.Cn.Proxy.Infrastructure/Open.Libsp.Cn.Proxy.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Open.Libsp.Cn.Proxy.Tests/Open.Libsp.Cn.Proxy.Tests.csproj" />
+  </Folder>
+</Solution>
