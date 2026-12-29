@@ -101,6 +101,8 @@ Linux 生产发布示例（框架依赖，目标 `linux-x64`，需目标服务�
 dotnet publish src/Open.Libsp.Cn.Proxy.Api -c Release -r linux-x64 --self-contained false -o publish
 ```
 
+> 发布时会自动排除 `*.pdb` 调试符号文件（由 `Api.csproj` 中的 `RemovePdbFromPublish` 目标实现）；本地 `build` / `run` 调试仍会正常生成 PDB。
+
 服务器启动示例：
 
 ```bash
