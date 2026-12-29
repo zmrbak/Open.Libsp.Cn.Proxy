@@ -44,17 +44,17 @@ public class YunTuController : ControllerBase
     }
 
     /// <summary>按读者编号查询读者信息（由 LSP 读者信息映射为云图格式；默认缓存 5 分钟）。</summary>
-    /// <param name="readerID">读者编号。</param>
+    /// <param name="readerId">读者编号。</param>
     /// <param name="useCache">是否读取缓存，默认 true；传 false 时跳过缓存读取直接查询后端，并将结果写入缓存。</param>
     [HttpGet("ReaderInfo")]
     [ProducesResponseType(typeof(YunTuResponse<YunTuReaderDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(YunTuResponse<object>), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<YunTuResponse<YunTuReaderDto>>> GetReaderInfo(
-        [FromQuery(Name = "readerID")] string? readerID,
+        [FromQuery(Name = "readerID")] string? readerId,
         [FromQuery(Name = "useCache")] bool useCache = true,
         CancellationToken cancellationToken = default)
     {
-        var response = await _sender.Send(new GetReaderInfoQuery(readerID, useCache), cancellationToken);
+        var response = await _sender.Send(new GetReaderInfoQuery(readerId, useCache), cancellationToken);
         return Ok(response);
     }
 }

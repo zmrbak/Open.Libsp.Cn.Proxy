@@ -23,7 +23,7 @@ public sealed class GetReaderInfoQueryHandler : IRequestHandler<GetReaderInfoQue
         GetReaderInfoQuery request,
         CancellationToken cancellationToken)
     {
-        var readerId = ReaderId.Create(request.ReaderID);
+        var readerId = ReaderId.Create(request.ReaderId);
         return await _gateway.GetReaderInfoAsync(readerId, request.UseCache, cancellationToken);
     }
 }

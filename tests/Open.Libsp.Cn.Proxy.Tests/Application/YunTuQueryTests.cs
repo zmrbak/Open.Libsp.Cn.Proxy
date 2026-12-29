@@ -46,11 +46,11 @@ public class YunTuQueryTests
     [InlineData("   ")]
     public async Task ReaderInfoValidator_RejectsBlankReaderId(string? readerId)
     {
-        // readerID 空/空白时应报错并指向 ReaderID 字段。
+        // readerID 空/空白时应报错并指向 ReaderId 字段。
         var result = await _readerInfoValidator.ValidateAsync(new GetReaderInfoQuery(readerId), TestContext.Current.CancellationToken);
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.PropertyName == nameof(GetReaderInfoQuery.ReaderID));
+        Assert.Contains(result.Errors, error => error.PropertyName == nameof(GetReaderInfoQuery.ReaderId));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class YunTuQueryTests
 
         Assert.Equal(0, response.Code);
         Assert.Equal("正常", response.Msg);
-        Assert.Equal("202307050111", response.Data!.ReaderID);
+        Assert.Equal("202307050111", response.Data!.ReaderId);
         Assert.Equal("AAC68DE", gateway.LastCardMac?.Value);
         Assert.True(gateway.LastUseCache);
         Assert.Null(gateway.LastReaderId);
@@ -121,7 +121,7 @@ public class YunTuQueryTests
         {
             Status = 0,
             Reason = "正常",
-            ReaderID = "202307050111",
+            ReaderId = "202307050111",
             CardMac = "0AAC68DE",
             UserName = "刘轩彤",
             Gender = "女",

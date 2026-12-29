@@ -99,7 +99,7 @@ public class YunTuCachedGatewayTests
     }
 
     private static YunTuResponse<YunTuReaderDto> CreateSuccessResponse(string readerId)
-        => new(0, "正常", new YunTuReaderDto { Status = 0, Reason = "正常", ReaderID = readerId });
+        => new(0, "正常", new YunTuReaderDto { Status = 0, Reason = "正常", ReaderId = readerId });
 
     /// <summary>
     /// 内层网关替身：统计调用次数，可选通过 gate 人为阻塞以模拟并发。

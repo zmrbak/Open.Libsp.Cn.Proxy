@@ -37,7 +37,7 @@ public static class YunTuReaderMapper
             Status = status,
             Reason = reason,
             // 云图 readerID 仅取 LSP accountId；空白则返回 null。
-            ReaderID = string.IsNullOrWhiteSpace(reader.AccountId) ? null : reader.AccountId.Trim(),
+            ReaderId = string.IsNullOrWhiteSpace(reader.AccountId) ? null : reader.AccountId.Trim(),
             // 优先使用 LSP userBarcode 规范化卡号，其次回退请求卡号（同样要求可规范化）。
             CardMac = CardMacNormalizer.Normalize(reader.UserBarcode)
                 ?? CardMacNormalizer.Normalize(fallbackCardMac),

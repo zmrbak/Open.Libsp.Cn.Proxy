@@ -21,7 +21,7 @@ public sealed class YunTuReaderDto
 
     /// <summary>读者编号；仅来自 LSP 的 accountId。</summary>
     [JsonPropertyName("readerID")]
-    public string? ReaderID { get; set; }
+    public string? ReaderId { get; set; }
 
     /// <summary>卡号；来自 LSP userBarcode 规范化结果，或回退为请求卡号。</summary>
     [JsonPropertyName("cardMac")]

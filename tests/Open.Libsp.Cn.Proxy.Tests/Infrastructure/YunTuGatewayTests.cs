@@ -43,7 +43,7 @@ public class YunTuGatewayTests
         Assert.NotNull(response.Data);
         Assert.Equal(0, response.Data!.Status);
         Assert.Equal("正常(1)", response.Data.Reason);
-        Assert.Equal("202307050111", response.Data.ReaderID);
+        Assert.Equal("202307050111", response.Data.ReaderId);
         Assert.Equal("0AAC68DE", response.Data.CardMac);
         Assert.Equal("刘轩彤", response.Data.UserName);
         Assert.Equal("女", response.Data.Gender);
@@ -79,7 +79,7 @@ public class YunTuGatewayTests
         Assert.Equal(0, response.Code);
         Assert.Equal("正常", response.Msg);
         Assert.NotNull(response.Data);
-        Assert.Equal("account-from-lsp", response.Data!.ReaderID);
+        Assert.Equal("account-from-lsp", response.Data!.ReaderId);
         Assert.Equal("55345A24", response.Data.CardMac);
         Assert.Equal("蒋靖玟", response.Data.UserName);
         Assert.Equal("女", response.Data.Gender);

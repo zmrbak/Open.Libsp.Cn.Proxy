@@ -9,7 +9,7 @@ public sealed class GetReaderInfoQueryValidator : AbstractValidator<GetReaderInf
 {
     public GetReaderInfoQueryValidator()
     {
-        RuleFor(query => query.ReaderID)
+        RuleFor(query => query.ReaderId)
             .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("参数 readerID 不能为空。")
             .MaximumLength(64).WithMessage("参数 readerID 长度不能超过 64。");

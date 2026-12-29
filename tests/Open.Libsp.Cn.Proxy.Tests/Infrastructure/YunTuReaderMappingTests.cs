@@ -71,7 +71,7 @@ public class YunTuReaderMappingTests
 
         Assert.Equal(0, dto.Status);
         Assert.Equal("正常(1)", dto.Reason);
-        Assert.Equal("202307050111", dto.ReaderID);
+        Assert.Equal("202307050111", dto.ReaderId);
         Assert.Equal("0AAC68DE", dto.CardMac);
         Assert.Equal("刘轩彤", dto.UserName);
         Assert.Equal("女", dto.Gender);
@@ -120,7 +120,7 @@ public class YunTuReaderMappingTests
 
         var dto = YunTuReaderMapper.Map(reader, fallbackCardMac: "0AAC68DE");
 
-        Assert.Null(dto.ReaderID);
+        Assert.Null(dto.ReaderId);
         Assert.Equal("0AAC68DE", dto.CardMac);
         Assert.Equal("测试部门", dto.Department);
     }
@@ -138,7 +138,7 @@ public class YunTuReaderMappingTests
 
         var dto = YunTuReaderMapper.Map(reader);
 
-        Assert.Equal("202510130308", dto.ReaderID);
+        Assert.Equal("202510130308", dto.ReaderId);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class YunTuReaderMappingTests
     public void ResponseFactory_CreatesSuccessFailureAndNotFoundResponses()
     {
         // 分别验证正常成功、上游业务失败、未查询到三种响应包装。
-        var success = YunTuResponseFactory.Success(new YunTuReaderDto { Status = 0, ReaderID = "1" });
+        var success = YunTuResponseFactory.Success(new YunTuReaderDto { Status = 0, ReaderId = "1" });
         var failure = YunTuResponseFactory.FromFailure(new ReaderInfoQueryResult(false, 1001, "读者信息不存在", null));
         var notFound = YunTuResponseFactory.NotFound();
 
@@ -216,7 +216,7 @@ public class YunTuReaderMappingTests
         {
             Status = 3,
             Reason = "验证",
-            ReaderID = "60202200776",
+            ReaderId = "60202200776",
         });
 
         Assert.Equal(1, response.Code);
