@@ -14,14 +14,14 @@
 
 技术栈：ASP.NET Core 10、MediatR、AutoMapper、FluentValidation、Scalar.AspNetCore、IMemoryCache；测试使用 xunit.v3 + Microsoft.Testing.Platform。项目按 DDD 分层组织（Domain / Application / Infrastructure / Api）。
 
-NuGet 包版本由解决方案根目录的 `Directory.Packages.props` 统一管理（Central Package Management），各项目 `PackageReference` 只声明包名、不单独指定版本。当前主要依赖：
+NuGet 包版本由解决方案根目录的 `Directory.Packages.props` 统一管理（Central Package Management），各项目 `PackageReference` 只声明包名，不单独指定版本。主要依赖：
 
 | 包 | 版本 | 用途 |
 | --- | --- | --- |
 | `MediatR` | `15.0.0` | 查询/处理器/管道行为 |
 | `AutoMapper` | `17.0.0` | 对象映射 |
 | `FluentValidation` / `FluentValidation.DependencyInjectionExtensions` | `12.2.0` | 参数校验 |
-| `Microsoft.AspNetCore.OpenApi` | `10.0.16` | OpenAPI 文档（适配 net10 部署环境） |
+| `Microsoft.AspNetCore.OpenApi` | `10.0.16` | OpenAPI 文档 |
 | `Scalar.AspNetCore` | `3.6.0` | 开发环境 Scalar 文档界面 |
 | `xunit.v3` | `4.0.4` | 单元测试框架 |
 
@@ -76,7 +76,7 @@ Open.Libsp.Cn.Proxy.slnx
 | `OpenLibspCn:Scope` | OAuth Scope（可选） | `x` |
 | `Urls` | 监听地址（生产配置 `appsettings.Production.json` 中为 `http://0.0.0.0:5002`） | 开发默认 `http://localhost:5234` |
 
-建议不要把真实凭据写入受版本控制的 `appsettings.json`，可任选以下方式注入：
+建议不要把真实凭据写入受版本控制的 `appsettings.json`，可通过以下方式注入：
 
 - 环境变量（双下划线表示层级）：
   - `OpenLibspCn__ClientId`
@@ -100,8 +100,6 @@ Linux 生产发布示例（框架依赖，目标 `linux-x64`，需目标服务�
 ```powershell
 dotnet publish src/Open.Libsp.Cn.Proxy.Api -c Release -r linux-x64 --self-contained false -o publish
 ```
-
-或使用本地 Visual Studio 发布配置 `FolderProfile`（输出目录 `src/Open.Libsp.Cn.Proxy.Api/bin/Release/net10.0/linux-x64/publish/`）。
 
 服务器启动示例：
 
@@ -208,16 +206,16 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `code` | int | 业务码：`0` 正常；非 `0` 表示业务失败/异常（HTTP 状态码仍可能为 200） |
-| `msg` | string | 业务提示信息 |
+| `code` | int | 业务码：`status` 为 `0` 或 `2` 时为 `0`；其他读者状态、未查询到或失败时为 `1` 或上游错误码 |
+| `msg` | string | 业务提示信息；`code = 0` 时为 `正常`，其余为 `reason` 或错误说明 |
 | `data` | object/null | 读者信息；未查询或失败时为 `null` |
 
 **`data` 字段**
 
 | 字段 | 类型 | 说明 | LSP 来源/映射 |
 | --- | --- | --- | --- |
-| `status` | int | 读者状态码，见下表 | 由 LSP `patronStatus` 映射；`expirationDate` 已过期时覆盖为失效 |
-| `reason` | string | 状态说明，与 `status` 对应 | 状态名称 |
+| `status` | int | 读者状态码，见下表 | 由 LSP `patronStatus` 映射；`expirationDate` 已过期时覆盖为失效(5) |
+| `reason` | string | 状态说明 | 超星状态描述 + 原始 `patronStatus`，如 `冻结(3)`、`失效(1)` |
 | `readerID` | string | 读者编号 | 仅取 LSP 返回的 `accountId`（去除首尾空白）；`accountId` 为空时为 `null` |
 | `cardMac` | string | 卡号（规范化后的 8 位十六进制） | `userBarcode` 规范化；失败时回退到请求的 `cardMac` |
 | `userName` | string | 姓名 | `name` |
@@ -233,18 +231,17 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
 | `1` | 注销 | `patronStatus "0"` |
 | `2` | 停用 | `patronStatus "3"`（超星“冻结”） |
 | `3` | 挂失 | `patronStatus "2"` |
-| `5` | 失效 | `expirationDate` 已过期（优先覆盖 `patronStatus` 映射） |
+| `5` | 失效 | `expirationDate` 已过期 |
 | `8` | 其他错误 | 其他 `patronStatus` 值或缺失 |
 
 状态映射规则：
 
-- `status` 先映射为云图协议状态码：超星 `patronStatus` `"0"` → 注销(1)、`"1"` → 正常(0)、`"2"` → 挂失(3)、`"3"`（超星“冻结”）→ 停用(2)；其他值或缺失 → 其他错误(8)。
-- 若 LSP `expirationDate` 已过期（可解析且早于当前时间），则 `status` 强制覆盖为 `5`（失效）。
-- `reason` 使用超星状态描述并附带原始 `patronStatus`，例如 `冻结(3)`；过期为 `失效(1)`；缺失时为 `其他错误(未提供)`。
-- 不再回退读取 `status` 字段。
-- 当最终 `data.status` 为 `0`（正常）或 `2`（停用/超星冻结）时，外层返回 `code = 0`、`msg = "正常"`；其他状态统一返回 `code = 1`、`msg` 为 `reason`（为空时为 `其他错误`），但 `data` 仍返回。
+- `status` 按云图协议状态码映射：超星 `patronStatus` `"0"` → 注销(1)、`"1"` → 正常(0)、`"2"` → 挂失(3)、`"3"`（超星“冻结”）→ 停用(2)；其他值或缺失 → 其他错误(8)。
+- 若 LSP `expirationDate` 已过期（可解析且早于当前时间），`status` 覆盖为 `5`（失效），优先级高于 `patronStatus` 映射。
+- `reason` 使用超星状态描述并附带原始 `patronStatus`，例如 `注销(0)`、`正常(1)`、`挂失(2)`、`冻结(3)`、`失效(1)`；缺失时为 `其他错误(未提供)`，其他未知值为 `其他错误(9)` 形式。
+- 当最终 `data.status` 为 `0`（正常）或 `2`（停用/超星冻结）时，外层返回 `code = 0`、`msg = "正常"`；其他状态返回 `code = 1`、`msg = reason`，`data` 仍然返回。
 
-**业务失败示例**
+**业务状态示例**
 
 未查询到读者（HTTP 200）：
 
@@ -256,12 +253,12 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
 }
 ```
 
-读者状态非正常（HTTP 200）：
+读者状态为挂失（HTTP 200）：
 
 ```json
 {
   "code": 1,
-  "msg": "挂失",
+  "msg": "挂失(2)",
   "data": {
     "status": 3,
     "reason": "挂失(2)",
@@ -279,7 +276,7 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
 
 ## 5. 错误处理
 
-请求参数校验失败、领域规则校验失败或调用 LSP 失败时，统一由异常中间件处理。对于 `/YunTu` 前缀的接口，错误响应体仍为云图结构：
+请求参数校验失败、领域规则校验失败或调用 LSP 失败时，统一由异常中间件处理。对于 `/YunTu` 前缀的接口，错误响应体为云图结构：
 
 ```json
 {
@@ -307,7 +304,7 @@ curl -i "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo"
 - 缓存 key：
   - `YunTu:CardInfo:{规范化后的 cardMac}`
   - `YunTu:ReaderInfo:{readerID}`
-- 仅缓存 `data != null` 的成功响应；未查询到读者或失败响应不缓存。
+- 仅缓存 `data != null` 的响应；未查询到读者或失败响应不缓存。
 - 默认 `useCache=true`：命中缓存直接返回，不访问 LSP；未命中查询 LSP 并写入缓存。
 - `useCache=false`：跳过缓存读取，直接查询 LSP；若查询成功（`data != null`），仍将结果写入/覆盖缓存，从该次请求起重新计算 5 分钟。
 - 并发合并：同一缓存 key 的并发未命中请求只会触发一次 LSP 查询，其余请求复用同一次查询结果。
@@ -337,8 +334,8 @@ curl -i "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo"
 3. LSP 的 OAuth token 由 `LibspTokenProvider` 在内存中缓存，调用上游返回 401 时会自动刷新 token 并重试一次。
 4. 默认 HttpClient 超时时间为 30 秒。
 5. 云图接口错误响应使用云图格式（`code/msg/data`）；非 `/YunTu` 路径的错误响应使用 `LibspResponse` 格式（`success/errCode/message/data`）。
-6. 部署服务器需具备 .NET 10（`Microsoft.NETCore.App` 10.x 与 `Microsoft.AspNetCore.App` 10.x）；本项目目标框架为 `net10.0`，不依赖 .NET 11。
-7. `AutoMapper 17.0.0` 与 `MediatR 15.0.0` 为商业许可组件：开发/测试环境可使用并会输出无 license 提示，生产环境需配置有效 license。
+6. 部署服务器需具备 .NET 10 运行时（`Microsoft.NETCore.App` 10.x 与 `Microsoft.AspNetCore.App` 10.x）；项目目标框架为 `net10.0`。
+7. `AutoMapper 17.0.0` 与 `MediatR 15.0.0` 为商业许可组件：开发/测试环境可使用并输出无 license 提示，生产环境需配置有效 license。
 8. 内存缓存仅限单实例；多实例部署时各进程缓存互不共享。
 
 ## 9. 相关文件
