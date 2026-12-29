@@ -2,8 +2,12 @@ using FluentValidation;
 
 namespace Open.Libsp.Cn.Proxy.Application.Readers.Queries.QueryReaderBasicInfo;
 
+/// <summary>
+/// 原生 LSP 读者基础信息查询的参数校验器。
+/// </summary>
 public sealed class QueryReaderBasicInfoQueryValidator : AbstractValidator<QueryReaderBasicInfoQuery>
 {
+    /// <summary>LSP 支持的查询类型：1 证号、2 账号、3 读者编号、4 身份证号、5 动态二维码。</summary>
     private static readonly string[] SupportedTypes = ["1", "2", "3", "4", "5"];
 
     public QueryReaderBasicInfoQueryValidator()

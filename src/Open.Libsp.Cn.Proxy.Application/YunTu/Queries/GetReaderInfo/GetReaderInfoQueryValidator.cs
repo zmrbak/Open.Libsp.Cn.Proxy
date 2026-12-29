@@ -2,6 +2,9 @@ using FluentValidation;
 
 namespace Open.Libsp.Cn.Proxy.Application.YunTu.Queries.GetReaderInfo;
 
+/// <summary>
+/// 按读者编号查询请求的 FluentValidation 校验器。
+/// </summary>
 public sealed class GetReaderInfoQueryValidator : AbstractValidator<GetReaderInfoQuery>
 {
     public GetReaderInfoQueryValidator()

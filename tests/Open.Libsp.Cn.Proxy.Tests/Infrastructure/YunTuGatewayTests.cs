@@ -7,11 +7,16 @@ using Xunit;
 
 namespace Open.Libsp.Cn.Proxy.Tests.Infrastructure;
 
+/// <summary>
+/// 云图核心网关（不含缓存的 <see cref="YunTuReaderInfoGateway"/>）测试：
+/// 验证 LSP 查询条件、字段映射，以及上游失败/无数据/状态映射分支。
+/// </summary>
 public class YunTuGatewayTests
 {
     [Fact]
     public async Task GetCardInfoAsync_QueriesLspByCardMacAndMapsToYunTuResponse()
     {
+        // CardInfo 应使用 LSP type=1 和规范化卡号，并把 LSP 返回字段映射为云图结构。
         var lspGateway = new FakeReaderInfoGateway(CreateLspResult(new ReaderInfoDto
         {
             UserId = 1001,
@@ -49,6 +54,8 @@ public class YunTuGatewayTests
     [Fact]
     public async Task GetReaderInfoAsync_QueriesLspByReaderIdAndMapsToYunTuResponse()
     {
+        // ReaderInfo 应使用 LSP type=2；
+        // 响应 readerID 取 LSP 的 accountId，而不是请求里的 readerID。
         var lspGateway = new FakeReaderInfoGateway(CreateLspResult(new ReaderInfoDto
         {
             UserId = 1002,
@@ -83,6 +90,7 @@ public class YunTuGatewayTests
     [Fact]
     public async Task GetReaderInfoAsync_WhenLspReturnsFailure_ReturnsYunTuFailure()
     {
+        // 上游明确返回业务失败时透传错误码与消息，data 为 null。
         var lspGateway = new FakeReaderInfoGateway(new ReaderInfoQueryResult(false, 1001, "读者信息不存在", null));
         var gateway = new YunTuReaderInfoGateway(lspGateway);
 
@@ -96,6 +104,7 @@ public class YunTuGatewayTests
     [Fact]
     public async Task GetReaderInfoAsync_WhenLspReturnsSuccessWithoutData_ReturnsNotFoundFailure()
     {
+        // 上游成功但 data 为空时返回统一“未查询到读者信息”失败。
         var lspGateway = new FakeReaderInfoGateway(new ReaderInfoQueryResult(true, 0, "操作成功", null));
         var gateway = new YunTuReaderInfoGateway(lspGateway);
 
@@ -109,6 +118,7 @@ public class YunTuGatewayTests
     [Fact]
     public async Task GetReaderInfoAsync_WhenPatronStatusNormal_IgnoresExpirationDate()
     {
+        // 即使 expirationDate 已过期，只要 patronStatus=1 就保持正常状态。
         var lspGateway = new FakeReaderInfoGateway(CreateLspResult(new ReaderInfoDto
         {
             AccountId = "60202200776",
@@ -133,6 +143,7 @@ public class YunTuGatewayTests
     private static ReaderInfoQueryResult CreateLspResult(ReaderInfoDto data)
         => new(true, 0, "操作成功", data);
 
+    /// <summary>测试替身：返回固定 LSP 结果，并记录最后一次查询条件。</summary>
     private sealed class FakeReaderInfoGateway : IReaderInfoGateway
     {
         private readonly ReaderInfoQueryResult _result;

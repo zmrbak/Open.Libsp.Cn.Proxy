@@ -6,10 +6,17 @@ using Open.Libsp.Cn.Proxy.Application.YunTu.Queries.GetReaderInfo;
 
 namespace Open.Libsp.Cn.Proxy.Api.Controllers;
 
+/// <summary>
+/// 云图读者信息查询接口控制器。
+/// <para>
+/// 同时注册金盘与超星/LSP 两套路由前缀，两者指向完全相同的处理逻辑。
+/// 控制器只负责接收参数并发送 MediatR Query，不直接调用缓存或 LSP。
+/// </para>
+/// </summary>
 [ApiController]
-// 兼容金盘
+// 兼容金盘客户端的历史路径。
 [Route("YunTu/v1/JinPan")]
-// 更换到超星
+// 对接超星/LSP 的新路径。
 [Route("YunTu/v1/Libsp")]
 public class YunTuController : ControllerBase
 {
@@ -31,6 +38,7 @@ public class YunTuController : ControllerBase
         [FromQuery(Name = "useCache")] bool useCache = true,
         CancellationToken cancellationToken = default)
     {
+        // 发送查询给 MediatR：ValidationBehavior -> Handler -> 云图网关（含缓存）。
         var response = await _sender.Send(new GetCardInfoQuery(cardMac, useCache), cancellationToken);
         return Ok(response);
     }

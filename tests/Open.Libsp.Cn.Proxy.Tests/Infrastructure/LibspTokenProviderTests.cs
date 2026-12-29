@@ -6,11 +6,15 @@ using Xunit;
 
 namespace Open.Libsp.Cn.Proxy.Tests.Infrastructure;
 
+/// <summary>
+/// LSP OAuth Token 获取与缓存测试：
+/// 验证 client_credentials 请求格式、缓存复用、凭据缺失与上游错误处理。
+/// </summary>
 public class LibspTokenProviderTests
 {
     private static LibspOptions CreateOptions() => new()
     {
-        BaseUrl = "https://open.libsp.cn/",
+        BaseUrl = "https://open.libsp.cn/", // 末尾故意带斜杠，验证拼接时会 trim。
         ClientId = "cid",
         ClientSecret = "secret",
     };
@@ -23,6 +27,7 @@ public class LibspTokenProviderTests
     [Fact]
     public async Task GetAccessTokenAsync_CallsOAuthAndCachesToken()
     {
+        // 首次调用请求 /oauth/token，第二次命中内存缓存；同时校验请求方法、URL 参数和自定义请求头。
         var handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json("""
             {
               "access_token": "token-1",
@@ -57,6 +62,7 @@ public class LibspTokenProviderTests
     [Fact]
     public async Task GetAccessTokenAsync_WhenClientCredentialsMissing_ThrowsLibspApiException()
     {
+        // 未配置 ClientId/ClientSecret 时应抛 ErrorCode=500 的 LibspApiException，且不发起任何 HTTP 请求。
         var handler = new StubHttpMessageHandler(_ => throw new InvalidOperationException("不应发起 HTTP 请求"));
         var provider = CreateProvider(new HttpClient(handler), new LibspOptions());
 
@@ -70,6 +76,7 @@ public class LibspTokenProviderTests
     [Fact]
     public async Task GetAccessTokenAsync_WhenUpstreamReturnsError_ThrowsLibspApiException()
     {
+        // 上游返回 401 时应抛出携带该状态码的 LibspApiException。
         var handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json("""{"error":"invalid_client"}""", System.Net.HttpStatusCode.Unauthorized));
         var provider = CreateProvider(new HttpClient(handler), CreateOptions());
 

@@ -6,11 +6,16 @@ using Xunit;
 
 namespace Open.Libsp.Cn.Proxy.Tests.Application;
 
+/// <summary>
+/// 原生 LSP 读者基础信息查询 Handler 的单元测试。
+/// 验证 Handler 会把请求转换为领域查询并调用网关，以及非法输入在调用网关前即失败。
+/// </summary>
 public class QueryReaderBasicInfoQueryHandlerTests
 {
     [Fact]
     public async Task Handle_CallsGatewayWithDomainQueryAndReturnsResponse()
     {
+        // 网关返回成功数据时，Handler 应透传数据并把请求字段转换为 ReaderQuery。
         var gateway = new FakeReaderInfoGateway(new ReaderInfoQueryResult(
             true,
             0,
@@ -43,6 +48,7 @@ public class QueryReaderBasicInfoQueryHandlerTests
     [Fact]
     public async Task Handle_WithInvalidQuery_ThrowsDomainException_WithoutCallingGateway()
     {
+        // type=9 不合法：领域值对象构造失败，网关不应被调用。
         var gateway = new FakeReaderInfoGateway(new ReaderInfoQueryResult(true, 0, "ok", null));
         var handler = new QueryReaderBasicInfoQueryHandler(gateway);
 
@@ -52,6 +58,7 @@ public class QueryReaderBasicInfoQueryHandlerTests
         Assert.Null(gateway.LastQuery);
     }
 
+    /// <summary>测试替身：返回预设结果，并记录最后一次收到的查询条件。</summary>
     private sealed class FakeReaderInfoGateway : IReaderInfoGateway
     {
         private readonly ReaderInfoQueryResult _result;

@@ -11,12 +11,20 @@ using Xunit;
 
 namespace Open.Libsp.Cn.Proxy.Tests.Infrastructure;
 
+/// <summary>
+/// LSP 读者基础信息网关测试：
+/// 验证完整请求链路（OAuth + Bearer POST）、响应映射、错误码兼容别名、401 刷新重试。
+/// </summary>
 public class LibspReaderInfoGatewayTests
 {
     private const string TokenJson = """
         {"access_token":"test-token","token_type":"bearer","expires_in":43199,"scope":"x"}
         """;
 
+    /// <summary>
+    /// 组装真实的 LibspReaderInfoGateway 依赖链（使用桩 HttpMessageHandler），
+    /// 其中 /oauth/token 请求自动返回 TokenJson，其余业务请求交给业务 responder。
+    /// </summary>
     private static (LibspReaderInfoGateway Gateway, StubHttpMessageHandler Handler) CreateGateway(
         Func<CapturedRequest, HttpResponseMessage> businessResponder)
     {
@@ -33,6 +41,7 @@ public class LibspReaderInfoGatewayTests
             ClientSecret = "secret",
         });
 
+        // 按真实 DI 关系手工组装：OAuth -> TokenProvider -> ApiClient -> ReaderInfoGateway。
         var tokenProvider = new LibspTokenProvider(
             new LibspOAuthClient(httpClient, options, new LibspTokenResponseParser()),
             new LibspTokenStore());
@@ -49,6 +58,8 @@ public class LibspReaderInfoGatewayTests
     [Fact]
     public async Task GetBasicInfoAsync_SendsBearerTokenAndMapsResponse()
     {
+        // 验证：请求会先获取 token，再带 Bearer 头 POST 到带末尾斜杠的 LSP 地址；
+        // 请求体字段名与值正确；LSP 嵌套数据（userAttrs/userAddresses）能映射出来。
         var (gateway, handler) = CreateGateway(_ => StubHttpMessageHandler.Json("""
             {
               "success": true,
@@ -99,6 +110,7 @@ public class LibspReaderInfoGatewayTests
     [Fact]
     public async Task GetBasicInfoAsync_WithErrorCodeAlias_ReturnsUpstreamFailure()
     {
+        // 验证响应解析器兼容 errorCode 别名（而非 errCode），并正确透传失败结果。
         var (gateway, _) = CreateGateway(_ => StubHttpMessageHandler.Json("""
             {"success": false, "errorCode": 1001, "message": "读者信息不存在", "data": null}
             """));
@@ -114,6 +126,7 @@ public class LibspReaderInfoGatewayTests
     [Fact]
     public async Task GetBasicInfoAsync_WhenUnauthorized_RefreshesTokenAndRetries()
     {
+        // 模拟第一次业务请求返回 401：ApiClient 应清空缓存 token、重新请求 OAuth 并重试业务请求。
         var businessCalls = 0;
         var (gateway, handler) = CreateGateway(_ =>
         {
@@ -131,6 +144,7 @@ public class LibspReaderInfoGatewayTests
         Assert.Equal(2, handler.Requests.Count(request => request.Uri.Contains("/oauth/token")));
         Assert.Equal(2, handler.Requests.Count(request => request.Uri.EndsWith("/open/fu/userinfo/basicinfo/")));
 
+        // libCode 为 null 时请求体不输出该字段（JsonIgnoreCondition.WhenWritingNull）。
         var businessRequest = handler.Requests[^1];
         Assert.DoesNotContain("libCode", businessRequest.Body);
     }

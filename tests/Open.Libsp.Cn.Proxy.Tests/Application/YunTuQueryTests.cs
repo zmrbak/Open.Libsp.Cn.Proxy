@@ -7,6 +7,10 @@ using Xunit;
 
 namespace Open.Libsp.Cn.Proxy.Tests.Application;
 
+/// <summary>
+/// 云图查询应用层测试：
+/// Validator 参数校验、Handler 是否正确构造领域值对象并透传 useCache 参数。
+/// </summary>
 public class YunTuQueryTests
 {
     private readonly GetCardInfoQueryValidator _cardInfoValidator = new();
@@ -15,6 +19,7 @@ public class YunTuQueryTests
     [Fact]
     public async Task Validators_PassForValidQueries()
     {
+        // 合法 cardMac / readerID 应通过校验。
         var cardResult = await _cardInfoValidator.ValidateAsync(new GetCardInfoQuery("AAC68DE"), TestContext.Current.CancellationToken);
         var readerResult = await _readerInfoValidator.ValidateAsync(new GetReaderInfoQuery("202510130308"), TestContext.Current.CancellationToken);
 
@@ -28,6 +33,7 @@ public class YunTuQueryTests
     [InlineData("   ")]
     public async Task CardInfoValidator_RejectsBlankCardMac(string? cardMac)
     {
+        // cardMac 空/空白时应报错并指向 CardMac 字段。
         var result = await _cardInfoValidator.ValidateAsync(new GetCardInfoQuery(cardMac), TestContext.Current.CancellationToken);
 
         Assert.False(result.IsValid);
@@ -40,6 +46,7 @@ public class YunTuQueryTests
     [InlineData("   ")]
     public async Task ReaderInfoValidator_RejectsBlankReaderId(string? readerId)
     {
+        // readerID 空/空白时应报错并指向 ReaderID 字段。
         var result = await _readerInfoValidator.ValidateAsync(new GetReaderInfoQuery(readerId), TestContext.Current.CancellationToken);
 
         Assert.False(result.IsValid);
@@ -49,6 +56,7 @@ public class YunTuQueryTests
     [Fact]
     public async Task GetCardInfoHandler_CallsGatewayWithCardMacAndReturnsResponse()
     {
+        // 按卡号 Handler 应把参数转换为 CardMac（去空白）并调用网关，useCache 默认 true。
         var gateway = new FakeYunTuGateway(CreateSuccessResponse());
         var handler = new GetCardInfoQueryHandler(gateway);
 
@@ -65,6 +73,7 @@ public class YunTuQueryTests
     [Fact]
     public async Task GetReaderInfoHandler_CallsGatewayWithReaderIdAndReturnsResponse()
     {
+        // 按读者编号 Handler 应转换为 ReaderId（去空白）并调用对应网关方法。
         var gateway = new FakeYunTuGateway(CreateSuccessResponse());
         var handler = new GetReaderInfoQueryHandler(gateway);
 
@@ -80,6 +89,7 @@ public class YunTuQueryTests
     [Fact]
     public async Task Handlers_PassUseCacheFalseToGateway()
     {
+        // 验证两个 Handler 都会把 UseCache=false 透传给网关（用于强制刷新缓存）。
         var gateway = new FakeYunTuGateway(CreateSuccessResponse());
         var cardHandler = new GetCardInfoQueryHandler(gateway);
         var readerHandler = new GetReaderInfoQueryHandler(gateway);
@@ -94,6 +104,7 @@ public class YunTuQueryTests
     [Fact]
     public async Task Handlers_WithBlankInput_ThrowDomainException_WithoutCallingGateway()
     {
+        // 即使绕过 FluentValidation，Handler 构造领域值对象时仍会拒绝空参数，不调用网关。
         var gateway = new FakeYunTuGateway(CreateSuccessResponse());
         var cardHandler = new GetCardInfoQueryHandler(gateway);
         var readerHandler = new GetReaderInfoQueryHandler(gateway);
@@ -118,6 +129,7 @@ public class YunTuQueryTests
             Department = "管理科学学院",
         });
 
+    /// <summary>测试替身：返回固定响应，并记录收到的参数供断言。</summary>
     private sealed class FakeYunTuGateway : IYunTuGateway
     {
         private readonly YunTuResponse<YunTuReaderDto> _response;
