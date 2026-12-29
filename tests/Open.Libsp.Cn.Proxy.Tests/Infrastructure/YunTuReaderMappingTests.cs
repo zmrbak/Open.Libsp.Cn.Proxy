@@ -70,7 +70,7 @@ public class YunTuReaderMappingTests
         var dto = YunTuReaderMapper.Map(reader);
 
         Assert.Equal(0, dto.Status);
-        Assert.Equal("正常", dto.Reason);
+        Assert.Equal("正常(1)", dto.Reason);
         Assert.Equal("202307050111", dto.ReaderID);
         Assert.Equal("0AAC68DE", dto.CardMac);
         Assert.Equal("刘轩彤", dto.UserName);
@@ -92,14 +92,14 @@ public class YunTuReaderMappingTests
     }
 
     [Theory]
-    [InlineData("0", 1, "注销")]
-    [InlineData("1", 0, "正常")]
-    [InlineData("2", 3, "挂失")]
-    [InlineData("3", 4, "过期")]
-    [InlineData("9", 8, "其他错误")]
+    [InlineData("0", 1, "注销(0)")]
+    [InlineData("1", 0, "正常(1)")]
+    [InlineData("2", 3, "挂失(2)")]
+    [InlineData("3", 2, "冻结(3)")]
+    [InlineData("9", 8, "其他错误(9)")]
     public void ReaderMapper_MapsPatronStatus(string patronStatus, int expectedStatus, string expectedReason)
     {
-        // 验证 patronStatus → 云图状态协议值/说明的完整映射，未知值兜底为其他错误(8)。
+        // 验证 status 映射为云图协议状态码，reason 为超星状态描述并附带原始 patronStatus。
         var dto = YunTuReaderMapper.Map(new ReaderInfoDto { PatronStatus = patronStatus });
 
         Assert.Equal(expectedStatus, dto.Status);
@@ -142,9 +142,9 @@ public class YunTuReaderMappingTests
     }
 
     [Fact]
-    public void ReaderMapper_UsesOnlyPatronStatusEvenWhenExpirationDateIsPast()
+    public void ReaderMapper_WhenExpirationDateIsPast_OverridesStatusToInvalid()
     {
-        // 状态只由 patronStatus 决定：即使旧 status=0、有效期已过，仍应为正常。
+        // expirationDate 已过期时，即使 patronStatus 正常、旧 status=0，也应映射为失效(5)。
         var reader = new ReaderInfoDto
         {
             AccountId = "60202200776",
@@ -155,14 +155,31 @@ public class YunTuReaderMappingTests
 
         var dto = YunTuReaderMapper.Map(reader);
 
+        Assert.Equal((int)UserStatus.失效, dto.Status);
+        Assert.Equal("失效(1)", dto.Reason);
+    }
+
+    [Fact]
+    public void ReaderMapper_WhenExpirationDateIsFuture_KeepsPatronStatusMapping()
+    {
+        // 有效期未过期时不覆盖 patronStatus 映射。
+        var reader = new ReaderInfoDto
+        {
+            AccountId = "60202200776",
+            PatronStatus = "1",
+            ExpirationDate = "2099-12-31",
+        };
+
+        var dto = YunTuReaderMapper.Map(reader);
+
         Assert.Equal((int)UserStatus.正常, dto.Status);
-        Assert.Equal("正常", dto.Reason);
+        Assert.Equal("正常(1)", dto.Reason);
     }
 
     [Fact]
     public void ReaderMapper_WhenPatronStatusIsMissing_MapsToOtherError()
     {
-        // 缺少 patronStatus 时不回退读取 status，直接映射为其他错误(8)。
+        // 缺少 patronStatus 时不回退读取 status，直接映射为其他错误(8)，描述附带“未提供”。
         var reader = new ReaderInfoDto
         {
             AccountId = "60202200776",
@@ -173,7 +190,7 @@ public class YunTuReaderMappingTests
         var dto = YunTuReaderMapper.Map(reader);
 
         Assert.Equal((int)UserStatus.其他错误, dto.Status);
-        Assert.Equal("其他错误", dto.Reason);
+        Assert.Equal("其他错误(未提供)", dto.Reason);
     }
 
     [Fact]
@@ -197,25 +214,37 @@ public class YunTuReaderMappingTests
         // 读者状态非正常时外层 code=1，msg 取 reason，且 data 仍保留。
         var response = YunTuResponseFactory.Success(new YunTuReaderDto
         {
-            Status = 4,
+            Status = 3,
             Reason = "验证",
             ReaderID = "60202200776",
         });
 
         Assert.Equal(1, response.Code);
         Assert.Equal("验证", response.Msg);
-        Assert.Equal(4, response.Data!.Status);
+        Assert.Equal(3, response.Data!.Status);
         Assert.Equal("验证", response.Data.Reason);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void ResponseFactory_WhenStatusIsZeroOrTwo_SetsCodeZero(int status)
+    {
+        // status 为 0（正常）或 2（停用）时外层业务码为 0、msg 为“正常”。
+        var response = YunTuResponseFactory.Success(new YunTuReaderDto { Status = status, Reason = "任意说明" });
+
+        Assert.Equal(0, response.Code);
+        Assert.Equal("正常", response.Msg);
     }
 
     [Theory]
     [InlineData(1, "注销")]
     [InlineData(3, "挂失")]
-    [InlineData(4, "过期")]
+    [InlineData(5, "失效")]
     [InlineData(8, "其他错误")]
-    public void ResponseFactory_WhenStatusIsNotNormal_UsesReasonAsMsg(int status, string reason)
+    public void ResponseFactory_WhenStatusIsNotSuccess_UsesReasonAsMsg(int status, string reason)
     {
-        // 所有非正常状态统一使用 reason 作为外层 msg。
+        // 除 0 和 2 外的状态统一 code=1，并使用 reason 作为外层 msg。
         var response = YunTuResponseFactory.Success(new YunTuReaderDto { Status = status, Reason = reason });
 
         Assert.Equal(1, response.Code);

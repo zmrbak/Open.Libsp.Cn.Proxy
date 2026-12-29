@@ -193,7 +193,7 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
   "msg": "正常",
   "data": {
     "status": 0,
-    "reason": "正常",
+    "reason": "正常(1)",
     "readerID": "202510130308",
     "cardMac": "0AAC68DE",
     "userName": "张三",
@@ -216,7 +216,7 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
 
 | 字段 | 类型 | 说明 | LSP 来源/映射 |
 | --- | --- | --- | --- |
-| `status` | int | 读者状态码，见下表 | 仅取 LSP 的 `patronStatus` |
+| `status` | int | 读者状态码，见下表 | 由 LSP `patronStatus` 映射；`expirationDate` 已过期时覆盖为失效 |
 | `reason` | string | 状态说明，与 `status` 对应 | 状态名称 |
 | `readerID` | string | 读者编号 | 仅取 LSP 返回的 `accountId`（去除首尾空白）；`accountId` 为空时为 `null` |
 | `cardMac` | string | 卡号（规范化后的 8 位十六进制） | `userBarcode` 规范化；失败时回退到请求的 `cardMac` |
@@ -227,19 +227,22 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
 
 **`status` 状态码**
 
-| 值 | 说明 | LSP `patronStatus` |
+| 值 | 说明 | 来源 |
 | --- | --- | --- |
-| `0` | 正常 | `"1"` |
-| `1` | 注销 | `"0"` |
-| `3` | 挂失 | `"2"` |
-| `4` | 过期 | `"3"` |
-| `8` | 其他错误 | 其他值或缺失 |
+| `0` | 正常 | `patronStatus "1"` |
+| `1` | 注销 | `patronStatus "0"` |
+| `2` | 停用 | `patronStatus "3"`（超星“冻结”） |
+| `3` | 挂失 | `patronStatus "2"` |
+| `5` | 失效 | `expirationDate` 已过期（优先覆盖 `patronStatus` 映射） |
+| `8` | 其他错误 | 其他 `patronStatus` 值或缺失 |
 
 状态映射规则：
 
-- 仅使用 LSP 的 `patronStatus`：`0` → 注销；`1` → 正常；`2` → 挂失；`3` → 过期；其他值或缺失 → 其他错误。
-- 不再回退读取 `status` 字段，也不再根据 `expirationDate` 改变状态。
-- `data.status != 0` 时，外层返回 `code = 1`，`msg` 为 `reason`（为空时为 `其他错误`），但 `data` 仍返回。
+- `status` 先映射为云图协议状态码：超星 `patronStatus` `"0"` → 注销(1)、`"1"` → 正常(0)、`"2"` → 挂失(3)、`"3"`（超星“冻结”）→ 停用(2)；其他值或缺失 → 其他错误(8)。
+- 若 LSP `expirationDate` 已过期（可解析且早于当前时间），则 `status` 强制覆盖为 `5`（失效）。
+- `reason` 使用超星状态描述并附带原始 `patronStatus`，例如 `冻结(3)`；过期为 `失效(1)`；缺失时为 `其他错误(未提供)`。
+- 不再回退读取 `status` 字段。
+- 当最终 `data.status` 为 `0`（正常）或 `2`（停用/超星冻结）时，外层返回 `code = 0`、`msg = "正常"`；其他状态统一返回 `code = 1`、`msg` 为 `reason`（为空时为 `其他错误`），但 `data` 仍返回。
 
 **业务失败示例**
 
@@ -261,7 +264,7 @@ Invoke-RestMethod "http://localhost:5234/YunTu/v1/JinPan/ReaderInfo?readerID=202
   "msg": "挂失",
   "data": {
     "status": 3,
-    "reason": "挂失",
+    "reason": "挂失(2)",
     "readerID": "202510130308",
     "cardMac": "0AAC68DE",
     "userName": "张三",

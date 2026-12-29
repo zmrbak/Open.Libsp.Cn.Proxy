@@ -1,3 +1,4 @@
+using System.Globalization;
 using Open.Libsp.Cn.Proxy.Application.Readers;
 using Open.Libsp.Cn.Proxy.Application.YunTu;
 using Open.Libsp.Cn.Proxy.Domain.YunTu;
@@ -9,7 +10,8 @@ namespace Open.Libsp.Cn.Proxy.Infrastructure.YunTu.Mapping;
 /// <para>
 /// 映射约定：
 /// <list type="bullet">
-///   <item><description>status/reason 只来自 LSP <c>patronStatus</c>，不读 <c>status</c>，也不按有效期改写；</description></item>
+///   <item><description>status 先按 LSP <c>patronStatus</c> 映射为云图协议状态码；若 <c>expirationDate</c> 已过期，则覆盖为“失效(5)”；</description></item>
+///   <item><description>reason 使用超星状态描述并附带原始 patronStatus（过期时为“失效(...)”，不读 <c>status</c>）；</description></item>
 ///   <item><description>readerID 只取 LSP <c>accountId</c>；</description></item>
 ///   <item><description>cardMac 优先取 <c>userBarcode</c> 规范化结果，失败时回退请求卡号；</description></item>
 ///   <item><description>gender：0→男、1→女、空→null、其他原样；</description></item>
@@ -49,23 +51,55 @@ public static class YunTuReaderMapper
     }
 
     /// <summary>
-    /// 根据 LSP patronStatus 映射云图状态码与状态说明。
+    /// 根据 LSP patronStatus 映射云图协议状态码与超星描述。
+    /// <para>
+    /// 返回示例：patronStatus "3"（超星“冻结”）→ status = 2（云图“停用”），
+    /// reason = "冻结(3)"（超星描述 + 原始 patronStatus）。
+    /// </para>
     /// </summary>
     private static (int Status, string Reason) MapStatus(ReaderInfoDto reader)
     {
-        var statusCode = reader.PatronStatus?.Trim();
+        var patronStatus = reader.PatronStatus?.Trim();
 
-        var status = statusCode switch
+        // status 使用云图状态码；description 使用超星侧的状态描述。
+        var (status, description) = patronStatus switch
         {
-            "0" => UserStatus.注销,
-            "1" => UserStatus.正常,
-            "2" => UserStatus.挂失,
-            "3" => UserStatus.过期,
-            _ => UserStatus.其他错误,
+            "0" => (UserStatus.注销, "注销"),
+            "1" => (UserStatus.正常, "正常"),
+            "2" => (UserStatus.挂失, "挂失"),
+            "3" => (UserStatus.停用, "冻结"),
+            _ => (UserStatus.其他错误, "其他错误"),
         };
 
-        // 返回显式协议数值与枚举名称字符串（如 0 / "正常"）。
-        return ((int)status, status.ToString());
+        // expirationDate 已过期时优先判定为云图“失效”，覆盖 patronStatus 映射结果。
+        if (IsExpired(reader.ExpirationDate))
+        {
+            status = UserStatus.失效;
+            description = "失效";
+        }
+
+        // 描述保留超星状态名称，并附带原始 patronStatus 便于排查与对接核对。
+        var patronStatusText = string.IsNullOrWhiteSpace(patronStatus) ? "未提供" : patronStatus;
+        return ((int)status, $"{description}({patronStatusText})");
+    }
+
+    /// <summary>
+    /// 判断 LSP 的 expirationDate 是否已过期。
+    /// 空值或无法解析时视为未过期，不覆盖 patronStatus 映射。
+    /// </summary>
+    private static bool IsExpired(string? expirationDate)
+    {
+        if (string.IsNullOrWhiteSpace(expirationDate))
+        {
+            return false;
+        }
+
+        return DateTimeOffset.TryParse(
+            expirationDate.Trim(),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeLocal,
+            out var expiration)
+            && expiration < DateTimeOffset.Now;
     }
 
     /// <summary>

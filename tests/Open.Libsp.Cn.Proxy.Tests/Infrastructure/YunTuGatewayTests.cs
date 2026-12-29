@@ -42,7 +42,7 @@ public class YunTuGatewayTests
         Assert.Equal("正常", response.Msg);
         Assert.NotNull(response.Data);
         Assert.Equal(0, response.Data!.Status);
-        Assert.Equal("正常", response.Data.Reason);
+        Assert.Equal("正常(1)", response.Data.Reason);
         Assert.Equal("202307050111", response.Data.ReaderID);
         Assert.Equal("0AAC68DE", response.Data.CardMac);
         Assert.Equal("刘轩彤", response.Data.UserName);
@@ -116,9 +116,34 @@ public class YunTuGatewayTests
     }
 
     [Fact]
-    public async Task GetReaderInfoAsync_WhenPatronStatusNormal_IgnoresExpirationDate()
+    public async Task GetReaderInfoAsync_WhenPatronStatusFrozen_MapsToStoppedWithCodeZero()
     {
-        // 即使 expirationDate 已过期，只要 patronStatus=1 就保持正常状态。
+        // 超星 patronStatus "3"（冻结）映射为云图停用(2)，且 status=2 时外层 code=0、msg="正常"。
+        var lspGateway = new FakeReaderInfoGateway(CreateLspResult(new ReaderInfoDto
+        {
+            AccountId = "202302040428",
+            UserBarcode = "2EF7615B",
+            Name = "张子寒",
+            Gender = "1",
+            PatronStatus = "3",
+            ExpirationDate = "2099-08-31",
+            UserGroupName = "本专科生",
+        }));
+        var gateway = new YunTuReaderInfoGateway(lspGateway);
+
+        var response = await gateway.GetReaderInfoAsync(ReaderId.Create("202302040428"), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, response.Code);
+        Assert.Equal("正常", response.Msg);
+        Assert.NotNull(response.Data);
+        Assert.Equal((int)UserStatus.停用, response.Data!.Status);
+        Assert.Equal("冻结(3)", response.Data.Reason);
+    }
+
+    [Fact]
+    public async Task GetReaderInfoAsync_WhenExpirationDateIsPast_ReturnsInvalidStatus()
+    {
+        // expirationDate 已过期时，即使 patronStatus 为 "1"（正常）也以失效(5)返回，code=1 且 msg 取 reason。
         var lspGateway = new FakeReaderInfoGateway(CreateLspResult(new ReaderInfoDto
         {
             AccountId = "60202200776",
@@ -133,11 +158,11 @@ public class YunTuGatewayTests
 
         var response = await gateway.GetReaderInfoAsync(ReaderId.Create("60202200776"), cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(0, response.Code);
-        Assert.Equal("正常", response.Msg);
+        Assert.Equal(1, response.Code);
+        Assert.Equal("失效(1)", response.Msg);
         Assert.NotNull(response.Data);
-        Assert.Equal((int)UserStatus.正常, response.Data!.Status);
-        Assert.Equal("正常", response.Data.Reason);
+        Assert.Equal((int)UserStatus.失效, response.Data!.Status);
+        Assert.Equal("失效(1)", response.Data.Reason);
     }
 
     private static ReaderInfoQueryResult CreateLspResult(ReaderInfoDto data)

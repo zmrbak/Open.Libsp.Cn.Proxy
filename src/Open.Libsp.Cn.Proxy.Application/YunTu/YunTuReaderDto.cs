@@ -11,11 +11,11 @@ namespace Open.Libsp.Cn.Proxy.Application.YunTu;
 /// </summary>
 public sealed class YunTuReaderDto
 {
-    /// <summary>读者状态码，取值见领域枚举 <c>UserStatus</c>（0/1/3/4/8）。</summary>
+    /// <summary>读者状态码，使用云图协议编码（0 正常、1 注销、2 停用、3 挂失、5 失效、8 其他错误）。</summary>
     [JsonPropertyName("status")]
     public int? Status { get; set; }
 
-    /// <summary>读者状态说明，与 <see cref="Status"/> 对应。</summary>
+    /// <summary>读者状态说明，使用超星状态描述并附带原始 patronStatus，如 "冻结(3)"。</summary>
     [JsonPropertyName("reason")]
     public string? Reason { get; set; }
 
